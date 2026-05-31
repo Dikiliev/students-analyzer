@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Удалить оценку{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card" style="border-color:var(--danger)">
+            <div class="card-header text-danger">Подтверждение удаления</div>
+            <div class="card-body text-center py-4">
+                <p>Удалить оценку <strong>{{ grade.score }}</strong> по предмету <strong>{{ grade.subject.short_name }}</strong> для <strong>{{ grade.student.full_name }}</strong>?</p>
+                <p class="text-muted small">Прогноз студента будет пересчитан автоматически.</p>
+                <div class="d-flex gap-2 justify-content-center mt-3">
+                    <form method="post">{% csrf_token %}<button class="btn btn-danger"><i class="bi bi-trash me-1"></i>Удалить</button></form>
+                    <a href="{% url 'grades:list' %}" class="btn btn-outline-secondary">Отмена</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

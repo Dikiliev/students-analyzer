@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block title %}Дашборд{% endblock %}
+{% block page_title %}Дашборд{% endblock %}
+{% block content %}
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-icon si-primary"><i class="bi bi-people"></i></div>
+    <div class="stat-val" style="color:var(--primary)">{{ total_students }}</div>
+    <div class="stat-lbl">Студентов</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-success"><i class="bi bi-journal-text"></i></div>
+    <div class="stat-val" style="color:var(--success)">{{ total_records }}</div>
+    <div class="stat-lbl">Оценок</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-warning"><i class="bi bi-star"></i></div>
+    <div class="stat-val" style="color:var(--warning)">{{ avg_score|floatformat:1 }}</div>
+    <div class="stat-lbl">Средний балл</div>
+  </div>
+  <div class="stat-card" style="border-left:3px solid var(--danger)">
+    <div class="stat-icon si-danger"><i class="bi bi-exclamation-triangle"></i></div>
+    <div class="stat-val" style="color:var(--danger)">{{ risk_high }}</div>
+    <div class="stat-lbl">В зоне риска</div>
+  </div>
+</div>
+
+<!-- Risk summary row -->
+<div class="grid-3 mb-20">
+  <div class="card" style="border-top:3px solid var(--success)">
+    <div class="card-body d-flex align-center gap-12">
+      <div class="risk-dot risk-low" style="width:12px;height:12px;flex-shrink:0"></div>
+      <div>
+        <div class="fw-bold" style="font-size:20px;color:var(--success)">{{ risk_low }}</div>
+        <div class="text-sm text-muted">Низкий риск</div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="border-top:3px solid var(--warning)">
+    <div class="card-body d-flex align-center gap-12">
+      <div class="risk-dot risk-medium" style="width:12px;height:12px;flex-shrink:0"></div>
+      <div>
+        <div class="fw-bold" style="font-size:20px;color:var(--warning)">{{ risk_medium }}</div>
+        <div class="text-sm text-muted">Средний риск</div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="border-top:3px solid var(--danger)">
+    <div class="card-body d-flex align-center gap-12">
+      <div class="risk-dot risk-high" style="width:12px;height:12px;flex-shrink:0"></div>
+      <div>
+        <div class="fw-bold" style="font-size:20px;color:var(--danger)">{{ risk_high }}</div>
+        <div class="text-sm text-muted">Высокий риск</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Chart -->
+  <div class="card">
+    <div class="card-header">Средний накопленный балл по группам</div>
+    <div class="card-body">
+      {% if chart_group_labels %}
+      <div class="chart-box"><canvas id="groupChart"></canvas></div>
+      {% else %}
+      <div class="empty-state"><i class="bi bi-bar-chart"></i>Добавьте данные</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Top students -->
+  <div class="card">
+    <div class="card-header">
+      Лучшие студенты
+      <a href="{% url 'predictions:list' %}?risk=low" class="btn btn-sm btn-ghost">Все</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          {% for p in top_students %}
+          <tr>
+            <td>
+              <div class="d-flex align-center gap-8">
+                <div class="ava {% if p.student.gender == 'F' %}f{% endif %}"
+                  style="width:32px;height:32px;font-size:11px">
+                  {{ p.student.first_name|first }}{{ p.student.last_name|first }}
+                </div>
+                <div>
+                  <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{
+                    p.student.full_name }}</a>
+                  <div class="text-sm text-muted">{{ p.student.group.name }}</div>
+                </div>
+              </div>
+            </td>
+            <td style="text-align:right">
+              <span class="badge badge-success">{{ p.predicted_score }}</span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="2" class="empty-state">Нет данных</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Risk students + recent records -->
+<div class="grid-2 mt-16">
+  <div class="card">
+    <div class="card-header" style="color:var(--danger)">
+      <span><i class="bi bi-exclamation-triangle"></i> Зона риска</span>
+      <a href="{% url 'predictions:list' %}?risk=high" class="btn btn-sm btn-ghost">Все</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          {% for p in risk_students %}
+          <tr>
+            <td>
+              <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{
+                p.student.full_name }}</a>
+              <div class="text-sm text-muted">{{ p.student.group.name }}</div>
+            </td>
+            <td style="text-align:right"><span class="badge badge-danger">{{ p.predicted_score }}</span></td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="2" class="empty-state"><i class="bi bi-check-circle" style="color:var(--success)"></i>Все в
+              норме</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      Последние записи
+      <a href="{% url 'grades:list' %}" class="btn btn-sm btn-ghost">Все</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          {% for r in recent_records %}
+          <tr>
+            <td>
+              <a href="{% url 'students:detail' r.student.pk %}" class="fw-600" style="color:var(--txt)">{{
+                r.student.last_name }} {{ r.student.first_name|first }}.</a>
+              <div class="text-sm text-muted">{{ r.subject.short_name }}</div>
+            </td>
+            <td style="text-align:right">
+              <span class="badge g{{ r.grade_5 }}">{{ r.grade_5 }} ({{ r.final_score }}б)</span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="2" class="empty-state">Нет записей</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if chart_group_labels %}
+<script>
+  new Chart(document.getElementById('groupChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ chart_group_labels| safe }},
+    datasets: [{
+      data: {{ chart_group_values| safe }},
+    backgroundColor: {{ chart_group_values| safe }}.map(v =>
+      v >= 55 ? 'rgba(22,163,74,.7)' : v >= 40 ? 'rgba(217,119,6,.7)' : 'rgba(220,38,38,.7)'
+    ),
+    borderRadius: 5, borderWidth: 0,
+    }]
+  },
+    options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, max: 70 }, x: { grid: { display: false } } }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

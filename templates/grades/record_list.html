@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Оценочные листы{% endblock %}
+{% block page_title %}Оценочные листы (БРС){% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'grades:create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus"></i> Добавить</a>
+{% endblock %}
+{% block content %}
+
+<div class="filter-bar">
+  <form method="get" class="d-flex gap-8" style="flex-wrap:wrap;width:100%">
+    {{ form.student_q }} {{ form.subject }} {{ form.semester }}
+    <button class="btn btn-primary btn-sm"><i class="bi bi-search"></i></button>
+    <a href="{% url 'grades:list' %}" class="btn btn-ghost btn-sm">Сбросить</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">Оценочные листы БРС</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Студент</th><th>Предмет</th><th>Форма</th><th>Сем.</th><th>Накоп.</th><th>Итог</th><th>Оценка</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for r in records %}
+      <tr>
+        <td>
+          <a href="{% url 'students:detail' r.student.pk %}" class="fw-600" style="color:var(--txt)">{{ r.student.full_name }}</a>
+          <div class="text-sm text-muted">{{ r.student.group.name }}</div>
+        </td>
+        <td>{{ r.subject.short_name }}</td>
+        <td class="text-sm text-muted">{{ r.subject.get_subject_type_display }}</td>
+        <td class="text-muted">{{ r.semester }}</td>
+        <td>
+          <span class="fw-600" style="color:{% if r.accumulated_score >= 40 %}var(--success){% else %}var(--danger){% endif %}">
+            {{ r.accumulated_score }}
+          </span><span class="text-sm text-muted">/70</span>
+        </td>
+        <td><strong>{{ r.final_score }}</strong></td>
+        <td><span class="badge g{{ r.grade_5 }}">{{ r.grade_5 }}</span></td>
+        <td>
+          {% with s=r.admission_status %}
+          <span class="badge badge-{{ s.0 }}">{{ s.1 }}</span>
+          {% endwith %}
+        </td>
+        <td>
+          <div class="d-flex gap-8">
+            <a href="{% url 'grades:edit' r.pk %}" class="btn btn-ghost btn-icon btn-sm"><i class="bi bi-pencil"></i></a>
+            <a href="{% url 'grades:delete' r.pk %}" class="btn btn-ghost btn-icon btn-sm" style="color:var(--danger)"><i class="bi bi-trash"></i></a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="empty-state"><i class="bi bi-journal-text"></i>Оценочных листов нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

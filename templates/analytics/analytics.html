@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% block title %}Аналитика{% endblock %}
+{% block page_title %}Аналитика успеваемости{% endblock %}
+{% block content %}
+
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header">Накоп. балл по группам</div>
+    <div class="card-body"><div class="chart-box"><canvas id="groupChart"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header">Распределение оценок (2–5)</div>
+    <div class="card-body"><div class="chart-box"><canvas id="gradeChart"></canvas></div></div>
+  </div>
+</div>
+
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header">Динамика накоп. балла по семестрам</div>
+    <div class="card-body"><div class="chart-box" style="height:200px"><canvas id="semChart"></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header">Посещаемость по группам, %</div>
+    <div class="card-body"><div class="chart-box" style="height:200px"><canvas id="attChart"></canvas></div></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">Успеваемость по группам</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Группа</th><th>Факультет</th><th>Студ.</th><th>Записей</th><th>Ср. итог</th></tr></thead>
+        <tbody>
+        {% for g in groups %}
+        <tr>
+          <td class="fw-600">{{ g.name }}</td>
+          <td class="text-sm text-muted">{{ g.faculty.short_name }}</td>
+          <td class="text-muted">{{ g.student_count }}</td>
+          <td class="text-muted">{{ g.record_count }}</td>
+          <td>{% if g.avg %}
+            <div class="d-flex align-center gap-8">
+              <div class="progress" style="width:60px">
+                <div class="progress-bar {% if g.avg >= 55 %}pb-success{% elif g.avg >= 40 %}pb-warning{% else %}pb-danger{% endif %}"
+                     style="width:{{ g.avg|floatformat:0 }}%"></div>
+              </div>
+              <span class="fw-600" style="color:{% if g.avg >= 55 %}var(--success){% elif g.avg >= 40 %}var(--warning){% else %}var(--danger){% endif %}">{{ g.avg }}</span>
+            </div>
+          {% else %}<span class="text-muted">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Успеваемость по предметам</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Предмет</th><th>Форма</th><th>Записей</th><th>Ср. итог</th></tr></thead>
+        <tbody>
+        {% for s in subjects %}
+        <tr>
+          <td class="fw-600">{{ s.short_name }}</td>
+          <td>{% if s.subject_type == 'exam' %}<span class="badge badge-primary">Экзамен</span>{% else %}<span class="badge badge-info">Зачёт</span>{% endif %}</td>
+          <td class="text-muted">{{ s.records_count }}</td>
+          <td>{% if s.avg %}
+            <span class="badge {% if s.avg >= 76 %}g5{% elif s.avg >= 51 %}g4{% else %}g2{% endif %}">{{ s.avg }}</span>
+          {% else %}<span class="text-muted">—</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="empty-state">Нет данных</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COLORS = {
+  green: 'rgba(22,163,74,.7)', yellow: 'rgba(217,119,6,.7)', red: 'rgba(220,38,38,.7)',
+  blue: 'rgba(79,70,229,.7)',  indigo: 'rgba(99,102,241,.6)',
+};
+
+{% if groups %}
+new Chart(document.getElementById('groupChart'), {
+  type: 'bar',
+  data: {
+    labels: [{% for g in groups %}"{{ g.name }}"{% if not forloop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+      data: [{% for g in groups %}{% if g.avg %}{{ g.avg }}{% else %}0{% endif %}{% if not forloop.last %},{% endif %}{% endfor %}],
+      backgroundColor: [{% for g in groups %}{% if g.avg and g.avg >= 55 %}'rgba(22,163,74,.7)'{% elif g.avg and g.avg >= 40 %}'rgba(217,119,6,.7)'{% else %}'rgba(220,38,38,.7)'{% endif %}{% if not forloop.last %},{% endif %}{% endfor %}],
+      borderRadius: 5, borderWidth: 0,
+    }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{y:{beginAtZero:true,max:70},x:{grid:{display:false}}} }
+});
+{% endif %}
+
+new Chart(document.getElementById('gradeChart'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ grade_dist_labels|safe }},
+    datasets: [{ data: {{ grade_dist_values|safe }},
+      backgroundColor: ['rgba(220,38,38,.8)','rgba(217,119,6,.8)','rgba(79,70,229,.8)','rgba(22,163,74,.8)'],
+      borderWidth: 0 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, cutout:'60%' }
+});
+
+{% if sem_labels %}
+new Chart(document.getElementById('semChart'), {
+  type: 'line',
+  data: {
+    labels: {{ sem_labels|safe }},
+    datasets: [{
+      label: 'Накоп. балл',
+      data: {{ sem_values|safe }},
+      borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.1)',
+      fill:true, tension:0.4, pointRadius:5,
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:70},x:{grid:{display:false}}},plugins:{legend:{display:false}}}
+});
+{% endif %}
+
+{% if att_labels %}
+new Chart(document.getElementById('attChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ att_labels|safe }},
+    datasets: [{
+      data: {{ att_values|safe }},
+      backgroundColor: {{ att_values|safe }}.map(v=>v>=80?'rgba(22,163,74,.7)':v>=60?'rgba(217,119,6,.7)':'rgba(220,38,38,.7)'),
+      borderRadius:5, borderWidth:0,
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}}}
+});
+{% endif %}
+</script>
+{% endblock %}

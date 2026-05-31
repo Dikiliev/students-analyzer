@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Факультеты{% endblock %}
+{% block page_title %}Факультеты{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'students:faculty-create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus me-1"></i>Добавить</a>
+{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead><tr><th>Название</th><th>Аббр.</th><th>Групп</th><th>Описание</th></tr></thead>
+                <tbody>
+                {% for f in faculties %}
+                <tr>
+                    <td class="fw-bold">{{ f.name }}</td>
+                    <td><span class="badge bg-primary">{{ f.short_name }}</span></td>
+                    <td>{{ f.groups.count }}</td>
+                    <td class="text-muted small">{{ f.description|truncatechars:60 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">Факультетов нет</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

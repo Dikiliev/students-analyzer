@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div style="max-width:700px">
+  <div class="card">
+    <div class="card-header">{{ title }}</div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <!-- БРС-подсказка -->
+        <div class="formula-box mb-16">
+          <strong>Накопленный балл (max 70):</strong><br>
+          Посещаемость (0–20) + Аттестация 1 (0/6/8/10) + Аттестация 2 (0/6/8/10) + Текущий контроль (0/19/22/25) + Бонус (0–5)<br>
+          <strong>Итог:</strong> накоп. + экзамен (0–30) | Зачёт: автомат если ≥ 51 | 96–100=5, 76–95=4, 51–75=3, ≤50=2
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group"><label>{{ form.student.label }}</label>{{ form.student }}</div>
+          <div class="form-group"><label>{{ form.subject.label }}</label>{{ form.subject }}</div>
+          <div class="form-group"><label>{{ form.semester.label }}</label>{{ form.semester }}</div>
+          <div class="form-group"><label>{{ form.current_grade.label }}</label>{{ form.current_grade }}
+            <div class="form-text">2→0б, 3→19б, 4→22б, 5→25б</div></div>
+          <div class="form-group"><label>{{ form.attestation1.label }}</label>{{ form.attestation1 }}</div>
+          <div class="form-group"><label>{{ form.attestation2.label }}</label>{{ form.attestation2 }}</div>
+          <div class="form-group"><label>{{ form.bonus_points.label }}</label>{{ form.bonus_points }}
+            <div class="form-text">{{ form.bonus_points.help_text }}</div></div>
+          <div class="form-group"><label>{{ form.exam_score.label }}</label>{{ form.exam_score }}
+            <div class="form-text">{{ form.exam_score.help_text }}</div></div>
+        </div>
+
+        <div class="d-flex gap-8 mt-16">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-floppy"></i> Сохранить</button>
+          <a href="{% url 'grades:list' %}" class="btn btn-ghost">Отмена</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

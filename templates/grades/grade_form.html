@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card">
+            <div class="card-header">{{ title }}</div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">{{ form.student.label }}</label>
+                            {{ form.student }}
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label">{{ form.subject.label }}</label>
+                            {{ form.subject }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">{{ form.semester.label }}</label>
+                            {{ form.semester }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.grade_type.label }}</label>
+                            {{ form.grade_type }}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">{{ form.score.label }}</label>
+                            {{ form.score }}
+                            {% if form.score.errors %}<div class="text-danger small">{{ form.score.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">{{ form.date.label }}</label>
+                            {{ form.date }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">{{ form.comment.label }}</label>
+                            {{ form.comment }}
+                        </div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-floppy me-1"></i>Сохранить</button>
+                        <a href="{% url 'grades:list' %}" class="btn btn-outline-secondary">Отмена</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Удалить запись{% endblock %}
+{% block content %}
+<div style="max-width:480px">
+  <div class="card" style="border-top:3px solid var(--danger)">
+    <div class="card-header" style="color:var(--danger)"><i class="bi bi-exclamation-triangle"></i> Удаление</div>
+    <div class="card-body" style="text-align:center;padding:32px">
+      <p>Удалить оценочный лист <strong>{{ record.student.full_name }}</strong> — <strong>{{ record.subject.short_name }}</strong>?</p>
+      <p class="text-sm text-muted mt-8">Прогноз студента будет пересчитан автоматически.</p>
+      <div class="d-flex gap-8 mt-16" style="justify-content:center">
+        <form method="post">{% csrf_token %}<button class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button></form>
+        <a href="{% url 'grades:list' %}" class="btn btn-ghost">Отмена</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

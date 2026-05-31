@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Посещаемость{% endblock %}
+{% block page_title %}Посещаемость{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'grades:attendance-create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus me-1"></i>Добавить запись</a>
+{% endblock %}
+{% block content %}
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <input type="text" name="student" value="{{ student_q }}" class="form-control form-control-sm" placeholder="Поиск по студенту" style="max-width:300px;">
+            <button class="btn btn-sm btn-primary"><i class="bi bi-search"></i></button>
+            <a href="{% url 'grades:attendance' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x"></i></a>
+        </form>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header"><i class="bi bi-calendar-check text-primary me-2"></i>Журнал посещаемости</div>
+    <div class="card-body p-0">
+        {% if records %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead><tr><th>Студент</th><th>Предмет</th><th>Дата</th><th>Статус</th><th>Причина</th><th></th></tr></thead>
+                <tbody>
+                {% for r in records %}
+                <tr>
+                    <td><a href="{% url 'students:detail' r.student.pk %}" class="text-decoration-none text-primary">{{ r.student.full_name }}</a></td>
+                    <td class="text-muted">{{ r.subject.short_name }}</td>
+                    <td class="text-muted small">{{ r.date|date:"d.m.Y" }}</td>
+                    <td>
+                        {% if r.present %}
+                        <span class="badge bg-success"><i class="bi bi-check2"></i> Присут.</span>
+                        {% else %}
+                        <span class="badge bg-danger"><i class="bi bi-x"></i> Отсут.</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted small">{{ r.reason|default:"—" }}</td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <a href="{% url 'grades:attendance-edit' r.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+                            <a href="{% url 'grades:attendance-delete' r.pk %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted"><i class="bi bi-calendar" style="font-size:40px;"></i><p class="mt-2">Записей нет</p></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

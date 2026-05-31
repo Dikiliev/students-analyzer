@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}Студенты{% endblock %}
+{% block page_title %}Студенты{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'students:create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus"></i> Добавить</a>
+{% endblock %}
+{% block content %}
+
+<div class="filter-bar">
+  <form method="get" class="d-flex gap-8" style="flex-wrap:wrap;width:100%">
+    {{ form.q }} {{ form.group }} {{ form.faculty }}
+    <select name="is_active" class="form-select" style="max-width:140px">
+      <option value="">Все статусы</option>
+      <option value="1" {% if request.GET.is_active == '1' %}selected{% endif %}>Активные</option>
+      <option value="0" {% if request.GET.is_active == '0' %}selected{% endif %}>Отчислены</option>
+    </select>
+    <button class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Найти</button>
+    <a href="{% url 'students:list' %}" class="btn btn-ghost btn-sm">Сбросить</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    Список студентов
+    <span class="badge badge-secondary">{{ total }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Студент</th><th>Группа</th><th>Студ. билет</th><th>Предметов</th><th>Ср. балл</th><th>Статус</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for s in students %}
+      <tr>
+        <td>
+          <div class="d-flex align-center gap-8">
+            <div class="ava {% if s.gender == 'F' %}f{% endif %}">{{ s.first_name|first }}{{ s.last_name|first }}</div>
+            <div>
+              <a href="{% url 'students:detail' s.pk %}" class="fw-600" style="color:var(--txt)">{{ s.full_name }}</a>
+              <div class="text-sm text-muted">{{ s.group.faculty.short_name }}</div>
+            </div>
+          </div>
+        </td>
+        <td class="text-muted">{{ s.group.name }}</td>
+        <td class="text-sm text-muted">{{ s.student_id }}</td>
+        <td class="text-muted">{{ s.subject_records.count }}</td>
+        <td>
+          {% with avg=s.get_avg_grade %}
+          {% if avg %}
+          <span class="fw-bold {% if avg >= 60 %}text-success{% elif avg >= 40 %}text-warning{% else %}text-danger{% endif %}"
+                style="color:{% if avg >= 60 %}var(--success){% elif avg >= 40 %}var(--warning){% else %}var(--danger){% endif %}">
+            {{ avg|floatformat:1 }}
+          </span>
+          {% else %}<span class="text-muted">—</span>{% endif %}
+          {% endwith %}
+        </td>
+        <td>
+          {% if s.is_active %}<span class="badge badge-success">Активный</span>
+          {% else %}<span class="badge badge-secondary">Отчислен</span>{% endif %}
+        </td>
+        <td>
+          <div class="d-flex gap-8">
+            <a href="{% url 'students:edit' s.pk %}" class="btn btn-ghost btn-icon btn-sm" title="Редактировать"><i class="bi bi-pencil"></i></a>
+            <a href="{% url 'students:delete' s.pk %}" class="btn btn-ghost btn-icon btn-sm" style="color:var(--danger)" title="Удалить"><i class="bi bi-trash"></i></a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="empty-state"><i class="bi bi-people"></i>Студентов не найдено</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

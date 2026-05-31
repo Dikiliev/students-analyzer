@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Группы{% endblock %}
+{% block page_title %}Учебные группы{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'students:group-create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus me-1"></i>Добавить группу</a>
+{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead><tr><th>Группа</th><th>Факультет</th><th>Курс</th><th>Год пост.</th><th>Студентов</th><th></th></tr></thead>
+                <tbody>
+                {% for group in groups %}
+                <tr>
+                    <td class="fw-bold">{{ group.name }}</td>
+                    <td class="text-muted">{{ group.faculty.short_name }}</td>
+                    <td>{{ group.course }}</td>
+                    <td class="text-muted">{{ group.year_start }}</td>
+                    <td><span class="badge bg-primary">{{ group.student_count }}</span></td>
+                    <td><a href="{% url 'students:group-edit' group.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Групп нет</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

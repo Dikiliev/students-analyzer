@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block page_title %}Карточка студента{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'students:edit' student.pk %}" class="btn btn-ghost btn-sm"><i class="bi bi-pencil"></i> Редактировать</a>
+<a href="{% url 'grades:create' %}?student={{ student.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-plus"></i> Добавить запись</a>
+{% endblock %}
+{% block content %}
+
+<div class="grid-2 mb-16">
+  <!-- Profile card -->
+  <div class="card">
+    <div class="card-body">
+      <div class="d-flex align-center gap-12 mb-16">
+        <div class="ava ava-lg {% if student.gender == 'F' %}f{% endif %}">
+          {{ student.first_name|first }}{{ student.last_name|first }}
+        </div>
+        <div>
+          <h2 style="font-size:18px;font-weight:700">{{ student.full_name }}</h2>
+          <div class="text-sm text-muted">{{ student.group.name }} · {{ student.group.faculty.name }}</div>
+          <div class="mt-4">
+            {% if student.is_active %}<span class="badge badge-success">Активный</span>
+            {% else %}<span class="badge badge-secondary">Отчислен</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><div class="text-sm text-muted">Студ. билет</div><div class="fw-600">{{ student.student_id }}</div></div>
+        <div><div class="text-sm text-muted">Год поступ.</div><div class="fw-600">{{ student.enrollment_year }}</div></div>
+        {% if student.email %}<div><div class="text-sm text-muted">Email</div><div class="fw-600 truncate" style="font-size:12px">{{ student.email }}</div></div>{% endif %}
+        {% if student.phone %}<div><div class="text-sm text-muted">Телефон</div><div class="fw-600">{{ student.phone }}</div></div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Prediction -->
+  <div class="card">
+    <div class="card-header">Прогноз успеваемости</div>
+    <div class="card-body">
+      {% if prediction %}
+      <div class="d-flex align-center gap-12 mb-16">
+        <div class="score-big {% if prediction.predicted_score >= 76 %}text-success{% elif prediction.predicted_score >= 51 %}text-warning{% else %}text-danger{% endif %}"
+             style="color:{% if prediction.predicted_score >= 76 %}var(--success){% elif prediction.predicted_score >= 51 %}var(--warning){% else %}var(--danger){% endif %}">
+          {{ prediction.predicted_score|floatformat:0 }}
+        </div>
+        <div>
+          <div class="fw-600">Прогноз итогового балла</div>
+          <div class="d-flex align-center gap-8 mt-4">
+            <span class="risk-dot risk-{{ prediction.risk_level }}"></span>
+            <span class="text-sm text-muted">{{ prediction.get_risk_level_display }}</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><div class="text-sm text-muted">Накоп. (ср.)</div><div class="fw-600">{{ prediction.avg_grade }}</div></div>
+        <div><div class="text-sm text-muted">Посещаемость</div><div class="fw-600">{{ prediction.attendance_pct }}%</div></div>
+      </div>
+
+      {% if prediction.risk_factors or prediction.recommendations or prediction.tips %}
+      <div style="border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px;">
+        {% if prediction.risk_factors %}
+        <div class="mb-16">
+          <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--danger); display: flex; align-items: center; gap: 6px;">
+            <i class="bi bi-exclamation-triangle-fill"></i> Факторы риска
+          </h4>
+          <ul style="list-style-type: disc; margin-left: 20px; font-size: 13px; color: var(--text-color);">
+            {% for factor in prediction.risk_factors %}
+              <li style="margin-bottom: 4px;">{{ factor }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if prediction.recommendations %}
+        <div class="mb-16">
+          <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--primary); display: flex; align-items: center; gap: 6px;">
+            <i class="bi bi-check-circle-fill"></i> Рекомендации (что делать)
+          </h4>
+          <ul style="list-style-type: decimal; margin-left: 20px; font-size: 13px; color: var(--text-color);">
+            {% for rec in prediction.recommendations %}
+              <li style="margin-bottom: 4px;">{{ rec }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if prediction.tips %}
+        <div>
+          <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--success); display: flex; align-items: center; gap: 6px;">
+            <i class="bi bi-lightbulb-fill"></i> Советы
+          </h4>
+          <ul style="list-style-type: none; padding-left: 0; font-size: 13px; color: var(--text-color);">
+            {% for tip in prediction.tips %}
+              <li style="margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
+                <i class="bi bi-stars" style="color: var(--warning); margin-top: 2px;"></i>
+                <span>{{ tip }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% else %}
+      <div class="empty-state"><i class="bi bi-stars"></i>Нет прогноза — добавьте оценочные листы</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Chart -->
+{% if chart_labels %}
+<div class="card mb-16">
+  <div class="card-header">Накопленный балл по семестрам</div>
+  <div class="card-body"><div class="chart-box"><canvas id="semChart"></canvas></div></div>
+</div>
+{% endif %}
+
+<!-- Subject records -->
+<div class="card mb-16">
+  <div class="card-header">
+    Оценочные листы (БРС)
+    <a href="{% url 'grades:create' %}" class="btn btn-sm btn-ghost"><i class="bi bi-plus"></i> Добавить</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Предмет</th><th>Форма</th><th>Сем.</th><th>Атт.1</th><th>Атт.2</th><th>Тек.контроль</th><th>Посещ.</th><th>Бонус</th><th>Накоп.</th><th>Экзамен</th><th>Итог</th><th>Оценка</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {% for r in records %}
+      <tr>
+        <td class="fw-600">{{ r.subject.short_name }}</td>
+        <td class="text-sm text-muted">{{ r.subject.get_subject_type_display }}</td>
+        <td class="text-muted">{{ r.semester }}</td>
+        <td class="text-muted">{{ r.attestation1 }}</td>
+        <td class="text-muted">{{ r.attestation2 }}</td>
+        <td>{% if r.current_grade %}<span class="badge g{{ r.current_grade }}">{{ r.current_grade }}</span> <span class="text-sm text-muted">(+{{ r.current_grade_score }}б)</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td class="text-sm">{% if r.attendance_pct %}{{ r.attendance_pct }}% (+{{ r.attendance_score }}б){% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td class="text-muted">+{{ r.bonus_points }}</td>
+        <td><strong {% if r.accumulated_score >= 40 %}style="color:var(--success)"{% else %}style="color:var(--danger)"{% endif %}>{{ r.accumulated_score }}</strong></td>
+        <td>{% if r.exam_score is not None %}<span class="badge badge-primary">+{{ r.exam_score }}</span>{% elif r.subject.subject_type == 'exam' %}<span class="text-muted">—</span>{% else %}<span class="badge badge-secondary">н/п</span>{% endif %}</td>
+        <td><strong>{{ r.final_score }}</strong></td>
+        <td><span class="badge g{{ r.grade_5 }}">{{ r.grade_5 }}</span></td>
+        <td>
+          {% with s=r.admission_status %}
+          <span class="badge badge-{{ s.0 }}">{{ s.1 }}</span>
+          {% endwith %}
+        </td>
+        <td>
+          <a href="{% url 'grades:edit' r.pk %}" class="btn btn-ghost btn-icon btn-sm"><i class="bi bi-pencil"></i></a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="14" class="empty-state">Оценочных листов нет</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Attendance -->
+<div class="card">
+  <div class="card-header">
+    Последние записи посещаемости
+    <a href="{% url 'grades:attendance' %}?student={{ student.last_name }}" class="btn btn-sm btn-ghost">Все</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Дата</th><th>Предмет</th><th>Статус</th><th>Причина</th></tr></thead>
+      <tbody>
+      {% for a in attendance %}
+      <tr>
+        <td class="text-muted text-sm">{{ a.date|date:"d.m.Y" }}</td>
+        <td>{{ a.subject.short_name }}</td>
+        <td>{% if a.present %}<span class="badge badge-success"><i class="bi bi-check2"></i> Присут.</span>{% else %}<span class="badge badge-danger"><i class="bi bi-x"></i> Отсут.</span>{% endif %}</td>
+        <td class="text-sm text-muted">{{ a.reason|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="empty-state">Нет записей</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if chart_labels %}
+<script>
+new Chart(document.getElementById('semChart'), {
+  type: 'line',
+  data: {
+    labels: {{ chart_labels|safe }},
+    datasets: [{
+      label: 'Накопленный балл',
+      data: {{ chart_data|safe }},
+      borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.1)',
+      fill: true, tension: 0.4, pointRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: { y: { min: 0, max: 70 }, x: { grid: { display: false } } },
+    plugins: { legend: { display: false } }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

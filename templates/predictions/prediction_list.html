@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Прогнозы{% endblock %}
+{% block page_title %}Прогнозы успеваемости{% endblock %}
+{% block topbar_actions %}
+<form method="post" action="{% url 'predictions:run' %}">{% csrf_token %}
+<button class="btn btn-primary btn-sm"><i class="bi bi-arrow-clockwise"></i> Пересчитать</button>
+</form>
+{% endblock %}
+{% block content %}
+
+<div class="stat-grid mb-20">
+  <div class="stat-card"><div class="stat-icon si-primary"><i class="bi bi-stars"></i></div><div class="stat-val">{{ total }}</div><div class="stat-lbl">Всего прогнозов</div></div>
+  <div class="stat-card" style="border-left:3px solid var(--success)"><div class="stat-icon si-success"><i class="bi bi-check-circle"></i></div><div class="stat-val" style="color:var(--success)">{{ low }}</div><div class="stat-lbl">Низкий риск (≥76б)</div></div>
+  <div class="stat-card" style="border-left:3px solid var(--warning)"><div class="stat-icon si-warning"><i class="bi bi-dash-circle"></i></div><div class="stat-val" style="color:var(--warning)">{{ medium }}</div><div class="stat-lbl">Средний риск (51–75б)</div></div>
+  <div class="stat-card" style="border-left:3px solid var(--danger)"><div class="stat-icon si-danger"><i class="bi bi-x-circle"></i></div><div class="stat-val" style="color:var(--danger)">{{ high }}</div><div class="stat-lbl">Высокий риск (≤50б)</div></div>
+</div>
+
+<!-- Formula -->
+<div class="card mb-16">
+  <div class="card-header"><i class="bi bi-calculator"></i> Система БРС — как рассчитывается балл</div>
+  <div class="card-body">
+    <div class="formula-box">
+      <strong>Накопленный балл (max 70) =</strong><br>
+      &nbsp; Посещ.% − 80 (0–20б) &nbsp;+&nbsp; Аттестация 1 (0/6/8/10б) &nbsp;+&nbsp; Аттестация 2 (0/6/8/10б)<br>
+      &nbsp; + Средний балл (2→0б, 3→19б, 4→22б, 5→25б) &nbsp;+&nbsp; Бонус (0–5б)<br><br>
+      <strong>Итоговый балл =</strong> Накоп. + Экзамен (0–30б)  <em>[ для зачёта: автомат если накоп. ≥ 51 ]</em><br><br>
+      96–100 = <strong>5 (отл.)</strong> &nbsp;|&nbsp; 76–95 = <strong>4 (хор.)</strong> &nbsp;|&nbsp; 51–75 = <strong>3 (удовл.)</strong> &nbsp;|&nbsp; ≤50 = <strong>2 (неуд.)</strong><br><br>
+      <strong>Прогноз v2 учитывает:</strong><br>
+      &nbsp; Тренд аттестаций (att2 − att1) &nbsp;|&nbsp;
+      Взвешивание по часам предмета &nbsp;|&nbsp;
+      Исторический базлайн &nbsp;|&nbsp;
+      Уверенность по заполненности данных
+    </div>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="d-flex gap-8 mb-16">
+  <a href="{% url 'predictions:list' %}" class="btn btn-sm {% if not risk_filter %}btn-primary{% else %}btn-ghost{% endif %}">Все</a>
+  <a href="?risk=low" class="btn btn-sm {% if risk_filter == 'low' %}btn-primary{% else %}btn-ghost{% endif %}" style="{% if risk_filter == 'low' %}background:var(--success-bg);color:var(--success);{% endif %}">Низкий</a>
+  <a href="?risk=medium" class="btn btn-sm {% if risk_filter == 'medium' %}btn-primary{% else %}btn-ghost{% endif %}" style="{% if risk_filter == 'medium' %}background:var(--warning-bg);color:var(--warning);{% endif %}">Средний</a>
+  <a href="?risk=high" class="btn btn-sm {% if risk_filter == 'high' %}btn-primary{% else %}btn-ghost{% endif %}" style="{% if risk_filter == 'high' %}background:var(--danger-bg);color:var(--danger);{% endif %}">Высокий</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Студент</th><th>Группа</th><th>Накоп. ср.</th>
+          <th>Посещ.</th><th>Прогноз</th><th>Уверенн.</th>
+          <th>Базлайн</th><th>Оценка</th><th>Риск</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in predictions %}
+      <tr>
+        <td>
+          <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{ p.student.full_name }}</a>
+        </td>
+        <td class="text-muted text-sm">{{ p.student.group.name }}</td>
+        <td>
+          <span class="fw-600" style="color:{% if p.avg_grade >= 40 %}var(--success){% else %}var(--danger){% endif %}">
+            {{ p.avg_grade }}
+          </span><span class="text-sm text-muted">/70</span>
+        </td>
+        <td class="text-muted">{{ p.attendance_pct }}%</td>
+        <td>
+          <span class="fw-bold" style="font-size:16px;color:{% if p.predicted_score >= 76 %}var(--success){% elif p.predicted_score >= 51 %}var(--warning){% else %}var(--danger){% endif %}">
+            {{ p.predicted_score|floatformat:0 }}
+          </span>
+        </td>
+        <td>
+          <span style="color:{% if p.confidence_score >= 70 %}var(--success){% elif p.confidence_score >= 40 %}var(--warning){% else %}var(--danger){% endif %}">
+            {{ p.confidence_score|floatformat:0 }}%
+          </span>
+        </td>
+        <td class="text-sm text-muted">
+          {% if p.historical_baseline %}
+            {{ p.historical_baseline|floatformat:0 }}б
+            {% if p.baseline_deviation %}
+              <span style="color:{% if p.baseline_deviation >= 0 %}var(--success){% else %}var(--danger){% endif %}">
+                ({{ p.baseline_deviation|floatformat:1 }})
+              </span>
+            {% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if p.predicted_score >= 96 %}<span class="badge g5">5 — Отлично</span>
+          {% elif p.predicted_score >= 76 %}<span class="badge g4">4 — Хорошо</span>
+          {% elif p.predicted_score >= 51 %}<span class="badge g3">3 — Удовл.</span>
+          {% else %}<span class="badge g2">2 — Неудовл.</span>{% endif %}
+        </td>
+        <td>
+          <div class="d-flex align-center gap-8">
+            <span class="risk-dot risk-{{ p.risk_level }}"></span>
+            <span class="text-sm">{{ p.get_risk_level_display }}</span>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="empty-state"><i class="bi bi-stars"></i>Нет прогнозов</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
