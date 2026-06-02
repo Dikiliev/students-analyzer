@@ -88,8 +88,7 @@
                   {{ p.student.first_name|first }}{{ p.student.last_name|first }}
                 </div>
                 <div>
-                  <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{
-                    p.student.full_name }}</a>
+                  <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{ p.student.full_name }}</a>
                   <div class="text-sm text-muted">{{ p.student.group.name }}</div>
                 </div>
               </div>
@@ -122,8 +121,7 @@
           {% for p in risk_students %}
           <tr>
             <td>
-              <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{
-                p.student.full_name }}</a>
+              <a href="{% url 'students:detail' p.student.pk %}" class="fw-600" style="color:var(--txt)">{{ p.student.full_name }}</a>
               <div class="text-sm text-muted">{{ p.student.group.name }}</div>
             </td>
             <td style="text-align:right"><span class="badge badge-danger">{{ p.predicted_score }}</span></td>
@@ -150,8 +148,7 @@
           {% for r in recent_records %}
           <tr>
             <td>
-              <a href="{% url 'students:detail' r.student.pk %}" class="fw-600" style="color:var(--txt)">{{
-                r.student.last_name }} {{ r.student.first_name|first }}.</a>
+              <a href="{% url 'students:detail' r.student.pk %}" class="fw-600" style="color:var(--txt)">{{ r.student.last_name }} {{ r.student.first_name|first }}.</a>
               <div class="text-sm text-muted">{{ r.subject.short_name }}</div>
             </td>
             <td style="text-align:right">
