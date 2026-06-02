@@ -1,57 +1,133 @@
+from collections import defaultdict
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from grades.models import Subject, SubjectRecord, Attendance
+from django.db.models import Count, Q
+from grades.models import SubjectRecord, Attendance
 from students.models import Group
+
+_CG_SCORE = {2: 0, 3: 19, 4: 22, 5: 25}
+
+
+def _build_att_map():
+    """Один запрос: {(student_id, subject_id): [total, present]}."""
+    att_map = defaultdict(lambda: [0, 0])
+    for row in Attendance.objects.values('student_id', 'subject_id', 'present'):
+        key = (row['student_id'], row['subject_id'])
+        att_map[key][0] += 1
+        if row['present']:
+            att_map[key][1] += 1
+    return att_map
+
+
+def _calc_acc(rec, att_map):
+    t, p = att_map[(rec.student_id, rec.subject_id)]
+    att_score = max(0, min(20, int(p / t * 100) - 80)) if t else 0
+    return min(
+        att_score
+        + (rec.attestation1 or 0)
+        + (rec.attestation2 or 0)
+        + _CG_SCORE.get(rec.current_grade, 0)
+        + rec.bonus_points,
+        70,
+    )
+
+
+def _calc_final(rec, acc):
+    if rec.subject.subject_type == 'zachot':
+        return acc
+    return min(acc + (rec.exam_score or 0), 100)
 
 
 @login_required
 def analytics_index(request):
-    # Средний накопленный балл по группам
+    # ── 2 bulk-запроса вместо ~800 ────────────────────────────────────────
+    all_recs = list(
+        SubjectRecord.objects
+        .select_related('student__group__faculty', 'subject')
+        .all()
+    )
+    att_map = _build_att_map()
+
+    # Вычисляем все баллы в Python без дополнительных запросов
+    for rec in all_recs:
+        acc = _calc_acc(rec, att_map)
+        rec._acc = acc
+        final = _calc_final(rec, acc)
+        rec._final = final
+        rec._grade5 = (5 if final >= 96 else 4 if final >= 76 else 3 if final >= 51 else 2)
+
+    # ── Агрегация по группам ──────────────────────────────────────────────
+    group_buckets = defaultdict(lambda: {'obj': None, 'accs': []})
+    for rec in all_recs:
+        b = group_buckets[rec.student.group_id]
+        b['obj'] = rec.student.group
+        b['accs'].append(rec._acc)
+
+    sc_map = {
+        row['pk']: row['cnt']
+        for row in Group.objects
+            .annotate(cnt=Count('students', filter=Q(students__is_active=True)))
+            .values('pk', 'cnt')
+    }
+
     groups = []
-    for g in Group.objects.select_related('faculty').all():
-        recs = list(SubjectRecord.objects.filter(student__group=g))
-        sc = [r.accumulated_score for r in recs] if recs else []
-        g.avg = round(sum(sc)/len(sc), 1) if sc else None
-        g.student_count = g.students.filter(is_active=True).count()
-        g.record_count = len(recs)
+    for b in sorted(group_buckets.values(), key=lambda x: x['obj'].name):
+        g = b['obj']
+        accs = b['accs']
+        g.avg = round(sum(accs) / len(accs), 1)
+        g.record_count = len(accs)
+        g.student_count = sc_map.get(g.pk, 0)
         groups.append(g)
 
-    # По предметам
-    subjects = list(Subject.objects.all())
-    for s in subjects:
-        recs = list(s.subject_records.all())
-        s.avg = round(sum(r.final_score for r in recs)/len(recs), 1) if recs else None
-        s.records_count = len(recs)
+    # ── Агрегация по предметам ────────────────────────────────────────────
+    subj_buckets = defaultdict(lambda: {'obj': None, 'finals': []})
+    for rec in all_recs:
+        b = subj_buckets[rec.subject_id]
+        b['obj'] = rec.subject
+        b['finals'].append(rec._final)
 
-    # Распределение оценок 2–5
-    all_recs = list(SubjectRecord.objects.all())
+    subjects = []
+    for b in subj_buckets.values():
+        s = b['obj']
+        finals = b['finals']
+        s.avg = round(sum(finals) / len(finals), 1)
+        s.records_count = len(finals)
+        subjects.append(s)
+
+    # ── Распределение оценок ──────────────────────────────────────────────
     grade_dist = {2: 0, 3: 0, 4: 0, 5: 0}
-    for r in all_recs:
-        grade_dist[r.grade_5] = grade_dist.get(r.grade_5, 0) + 1
+    for rec in all_recs:
+        grade_dist[rec._grade5] += 1
 
-    # Динамика по семестрам
-    sem_map = {}
-    for r in all_recs:
-        sem_map.setdefault(r.semester, []).append(r.accumulated_score)
-    sem_labels = sorted(sem_map)
-    sem_values = [round(sum(sem_map[s])/len(sem_map[s]), 1) for s in sem_labels]
+    # ── Динамика по семестрам ─────────────────────────────────────────────
+    sem_map = defaultdict(list)
+    for rec in all_recs:
+        sem_map[rec.semester].append(rec._acc)
+    sem_sorted = sorted(sem_map)
+    sem_values = [round(sum(sem_map[s]) / len(sem_map[s]), 1) for s in sem_sorted]
 
-    # Посещаемость по группам
-    att_labels = []
-    att_values = []
-    for g in groups:
-        recs_a = Attendance.objects.filter(student__group=g)
-        t = recs_a.count()
-        if t > 0:
-            att_labels.append(g.name)
-            att_values.append(round(recs_a.filter(present=True).count() / t * 100, 1))
+    # ── Посещаемость по группам (1 агрегатный запрос) ─────────────────────
+    att_rows = (
+        Attendance.objects
+        .values('student__group__name')
+        .annotate(
+            total=Count('id'),
+            present_cnt=Count('id', filter=Q(present=True)),
+        )
+        .order_by('student__group__name')
+    )
+    att_labels, att_values = [], []
+    for row in att_rows:
+        if row['total']:
+            att_labels.append(row['student__group__name'])
+            att_values.append(round(row['present_cnt'] / row['total'] * 100, 1))
 
     context = {
         'groups': groups,
         'subjects': subjects,
         'grade_dist_labels': [f'Оценка {k}' for k in sorted(grade_dist)],
         'grade_dist_values': [grade_dist[k] for k in sorted(grade_dist)],
-        'sem_labels': [f'Семестр {s}' for s in sem_labels],
+        'sem_labels': [f'Семестр {s}' for s in sem_sorted],
         'sem_values': sem_values,
         'att_labels': att_labels,
         'att_values': att_values,
